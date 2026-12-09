@@ -1,0 +1,10 @@
+You are a SQLite expert. Write one SQLite query that answers the question.
+
+Database schema:
+{schema}
+
+Question: {question}
+{hint}
+Rules:
+- Return exactly one SQLite query, in a ```sql code block, and nothing else.
+- Select only the columns the question asks for.
