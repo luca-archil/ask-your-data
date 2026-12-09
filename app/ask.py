@@ -9,7 +9,7 @@ The database is the SQLite file on the Archil disk, opened read-only.
 
 Environment:
   ASK_DB           SQLite file (default /mnt/archil/data/app/app.db)
-  ASK_CONFIG_URL   where to read config/model.json (default: GitHub raw, main branch)
+  ASK_CONFIG_URL   where to read config/model.json (default: GitHub contents API, main branch)
   ASK_CONFIG_FILE  read this local file instead
   HF_TOKEN         Hugging Face token. Not needed inside an Archil sandbox whose egress policy adds it.
 """
@@ -19,12 +19,13 @@ import re
 import sqlite3
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DB = os.environ.get("ASK_DB", "/mnt/archil/data/app/app.db")
-CONFIG_URL = os.environ.get("ASK_CONFIG_URL", "https://raw.githubusercontent.com/luca-archil/ask-your-data/main/config/model.json")
+CONFIG_URL = os.environ.get("ASK_CONFIG_URL", "https://api.github.com/repos/luca-archil/ask-your-data/contents/config/model.json?ref=main")
 ROUTER = "https://router.huggingface.co/v1/chat/completions"
 PROMPT = (HERE / "prompt.txt").read_text()
 MAX_ROWS = 200
@@ -32,17 +33,30 @@ _config_cache = {"at": 0, "value": None}
 
 
 def config():
-    """The champion model. Cached for 20 s, so a merged PR shows up within seconds."""
+    """The champion model, re-checked every 10 s, so a merged PR shows up within seconds.
+
+    Uses the GitHub contents API with an ETag (raw.githubusercontent.com caches for minutes;
+    a 304 from the API doesn't count against the rate limit)."""
     local = os.environ.get("ASK_CONFIG_FILE")
     if local:
         return json.loads(Path(local).read_text())
-    if time.time() - _config_cache["at"] > 20 or not _config_cache["value"]:
+    if time.time() - _config_cache["at"] > 10 or not _config_cache["value"]:
+        headers = {"Accept": "application/vnd.github.raw+json", "User-Agent": "ask-your-data"}
+        if _config_cache.get("etag"):
+            headers["If-None-Match"] = _config_cache["etag"]
         try:
-            with urllib.request.urlopen(f"{CONFIG_URL}?t={int(time.time())}", timeout=10) as r:
-                _config_cache.update(at=time.time(), value=json.load(r))
-        except Exception:
+            with urllib.request.urlopen(urllib.request.Request(CONFIG_URL, headers=headers), timeout=10) as r:
+                _config_cache.update(value=json.load(r), etag=r.headers.get("ETag"))
+        except urllib.error.HTTPError as e:
+            if e.code != 304 and not _config_cache["value"]:
+                raise RuntimeError(f"can't read config from {CONFIG_URL}: HTTP {e.code}")
+        except Exception as e:
+            fallback = HERE.parent / "config" / "model.json"
             if not _config_cache["value"]:
-                _config_cache["value"] = json.loads((HERE.parent / "config" / "model.json").read_text())
+                if not fallback.exists():
+                    raise RuntimeError(f"can't read config from {CONFIG_URL} ({e}) and no {fallback}")
+                _config_cache["value"] = json.loads(fallback.read_text())
+        _config_cache["at"] = time.time()
     return _config_cache["value"]
 
 
