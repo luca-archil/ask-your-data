@@ -1,6 +1,1 @@
-{
-  "model": "deepseek-ai/DeepSeek-V4-Flash",
-  "provider": "auto",
-  "promoted_on": "2026-12-09",
-  "evidence": null
-}
+{"model":"deepseek-ai/DeepSeek-V4-Flash","provider":"auto","promoted_on":"2026-12-09","evidence":"TEST: mcpfs PR path"}
