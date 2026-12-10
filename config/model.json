@@ -1,6 +1,6 @@
 {
-  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
   "provider": "auto",
-  "promoted_on": "2026-12-09",
-  "evidence": null
+  "promoted_on": "2026-12-10",
+  "evidence": "runs/2026-w50/deepseek-ai-deepseek-v4-1-flash-1017/"
 }
