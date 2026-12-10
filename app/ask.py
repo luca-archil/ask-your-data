@@ -71,8 +71,18 @@ def schema(db_path=DB):
 
 
 def generate_sql(question, model, hint=""):
+    """The SQL for a question. Retries once if a reasoning model ends with an empty answer."""
+    sql, latency, usage = _generate_once(question, model, hint)
+    if not sql:
+        sql, latency2, usage = _generate_once(question, model, hint)
+        latency += latency2
+    return sql, latency, usage
+
+
+def _generate_once(question, model, hint=""):
     prompt = PROMPT.format(schema=schema(), question=question, hint=f"Hint: {hint}\n" if hint else "")
-    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0, "max_tokens": 4096}
+    # Same answer budget as Model Scout's eval (eval_version 2), so the app sees what the eval measured.
+    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0, "max_tokens": 16384}
     token = os.environ.get("HF_TOKEN") or "brokered-by-archil-egress"
     req = urllib.request.Request(ROUTER, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
