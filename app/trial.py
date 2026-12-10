@@ -75,7 +75,10 @@ def main():
     out = {
         "candidate": {k: v for k, v in c.items() if k != "records"},
         "champion": {k: v for k, v in ch.items() if k != "records"},
-        "passed": c["accuracy"] >= ch["accuracy"] and c["error_rate"] <= 5,
+        # A safety check, not a contest: Model Scout's 300-question held-out test decides which model is
+        # better. Here the candidate must work in the real app: few errors, and no clear regression
+        # (at most 2 questions in 20, i.e. 10 points, below the champion).
+        "passed": c["error_rate"] <= 5 and c["accuracy"] >= ch["accuracy"] - 10,
         "query_log_rows_on_branch": rows,
     }
     json.dump(out, open(a.out, "w"), indent=2)
