@@ -21,3 +21,13 @@ file (default `/mnt/archil/data/app/app.db`).
 `app/trial.py` is what Model Scout runs on a disk *branch* before proposing a model: it answers the app's
 shadow questions with the candidate and the champion and logs them to the database, and those writes stay
 on the branch.
+
+## Ticket Triage
+
+A second app in this repo: `app/triage.py` routes a customer message to one of 77 banking intents
+(Banking77, PolyAI, CC BY 4.0). Its model is `config/triage_model.json`, kept up to date the same way:
+Model Scout evaluates candidates and opens a PR, and a human merges it.
+
+```bash
+python3 app/triage.py "I still haven't received my new card"
+```

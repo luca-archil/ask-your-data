@@ -25,36 +25,38 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DB = os.environ.get("ASK_DB", "/mnt/archil/data/app/app.db")
-CONFIG_URL = os.environ.get("ASK_CONFIG_URL", "https://api.github.com/repos/luca-archil/ask-your-data/contents/config/model.json?ref=main")
+CONFIG_URL = os.environ.get("ASK_CONFIG_URL", "https://api.github.com/repos/luca-archil/ask-your-data/contents/config/{name}?ref=main")
 ROUTER = "https://router.huggingface.co/v1/chat/completions"
 PROMPT = (HERE / "prompt.txt").read_text()
 MAX_ROWS = 200
-_config_cache = {"at": 0, "value": None}
+_config_caches = {}
 
 
-def config():
+def config(name="model.json"):
     """The champion model, re-checked every 10 s, so a merged PR shows up within seconds.
 
     Uses the GitHub contents API with an ETag (raw.githubusercontent.com caches for minutes;
     a 304 from the API doesn't count against the rate limit)."""
-    local = os.environ.get("ASK_CONFIG_FILE")
+    local = os.environ.get("ASK_CONFIG_FILE") if name == "model.json" else None
     if local:
         return json.loads(Path(local).read_text())
+    _config_cache = _config_caches.setdefault(name, {"at": 0, "value": None})
+    url = CONFIG_URL.format(name=name)
     if time.time() - _config_cache["at"] > 10 or not _config_cache["value"]:
         headers = {"Accept": "application/vnd.github.raw+json", "User-Agent": "ask-your-data"}
         if _config_cache.get("etag"):
             headers["If-None-Match"] = _config_cache["etag"]
         try:
-            with urllib.request.urlopen(urllib.request.Request(CONFIG_URL, headers=headers), timeout=10) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=10) as r:
                 _config_cache.update(value=json.load(r), etag=r.headers.get("ETag"))
         except urllib.error.HTTPError as e:
             if e.code != 304 and not _config_cache["value"]:
-                raise RuntimeError(f"can't read config from {CONFIG_URL}: HTTP {e.code}")
+                raise RuntimeError(f"can't read config from {url}: HTTP {e.code}")
         except Exception as e:
-            fallback = HERE.parent / "config" / "model.json"
+            fallback = HERE.parent / "config" / name
             if not _config_cache["value"]:
                 if not fallback.exists():
-                    raise RuntimeError(f"can't read config from {CONFIG_URL} ({e}) and no {fallback}")
+                    raise RuntimeError(f"can't read config from {url} ({e}) and no {fallback}")
                 _config_cache["value"] = json.loads(fallback.read_text())
         _config_cache["at"] = time.time()
     return _config_cache["value"]
